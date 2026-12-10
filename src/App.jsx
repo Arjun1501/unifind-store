@@ -1,9 +1,11 @@
+
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import { Search, ShoppingBag, User, X, Menu, LogOut } from "lucide-react";
+import { Search, ShoppingBag, User, X, LogOut } from "lucide-react";
 
 export default function App() {
   const [products, setProducts] = useState([]);
+  const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
@@ -14,6 +16,8 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [showCart, setShowCart] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedVariant, setSelectedVariant] = useState(null);
 
   const categories = ["All", "Accessories", "Bags", "Tech", "Fashion", "Beauty"];
 
@@ -33,6 +37,7 @@ export default function App() {
 
   async function loadProducts() {
     setLoading(true);
+
     const { data, error } = await supabase
       .from("products")
       .select("*")
@@ -41,30 +46,54 @@ export default function App() {
 
     if (error) {
       setMessage("Could not load products. Please try again.");
-    } else {
-      setProducts(data || []);
+      setLoading(false);
+      return;
     }
+
+    const productList = data || [];
+    setProducts(productList);
+
+    if (productList.length > 0) {
+      const { data: variantData, error: variantError } = await supabase
+        .from("product_variants")
+        .select("*")
+        .in("product_id", productList.map(product => product.id))
+        .eq("active", true);
+
+      if (variantError) {
+        setMessage("Could not load product options. Please try again.");
+      } else {
+        setVariants(variantData || []);
+      }
+    } else {
+      setVariants([]);
+    }
+
     setLoading(false);
   }
 
   async function signIn(event) {
     event.preventDefault();
     setMessage("Signing in...");
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password
     });
+
     setMessage(error ? error.message : "Signed in successfully!");
   }
 
   async function signUp(event) {
     event.preventDefault();
     setMessage("Creating account...");
+
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: window.location.origin }
     });
+
     setMessage(error ? error.message : "Account created! Check your email to confirm it.");
   }
 
@@ -73,6 +102,7 @@ export default function App() {
       provider: "google",
       options: { redirectTo: window.location.origin }
     });
+
     if (error) setMessage(error.message);
   }
 
@@ -81,31 +111,110 @@ export default function App() {
     setMessage("You have signed out.");
   }
 
-  function addToCart(product) {
+  function openProduct(product) {
+    const productVariants = variants.filter(
+      variant => variant.product_id === product.id
+    );
+
+    if (productVariants.length > 0) {
+      setSelectedProduct(product);
+      setSelectedVariant(null);
+    } else {
+      addToCart(product);
+    }
+  }
+
+  function addToCart(product, variant = null) {
+    const price = variant ? variant.price : product.price;
+    const stock = variant ? variant.stock : product.stock;
+    const key = variant ? variant.id : product.id;
+
+    if (stock <= 0) return;
+
     setCart(current => {
-      const existing = current.find(item => item.id === product.id);
+      const existing = current.find(item => item.cartKey === key);
+
       if (existing) {
+        if (existing.quantity >= stock) return current;
+
         return current.map(item =>
-          item.id === product.id
+          item.cartKey === key
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
       }
-      return [...current, { ...product, quantity: 1 }];
+
+      return [
+        ...current,
+        {
+          cartKey: key,
+          id: product.id,
+          variant_id: variant?.id || null,
+          name: product.name,
+          variant_name: variant?.variant_name || null,
+          option_values: variant?.option_values || {},
+          price,
+          stock,
+          quantity: 1
+        }
+      ];
     });
+
+    setSelectedProduct(null);
+    setSelectedVariant(null);
+  }
+
+  function updateQuantity(cartKey, change) {
+    setCart(current =>
+      current
+        .map(item => {
+          if (item.cartKey !== cartKey) return item;
+
+          const quantity = item.quantity + change;
+
+          if (quantity <= 0) return null;
+          if (quantity > item.stock) return item;
+
+          return { ...item, quantity };
+        })
+        .filter(Boolean)
+    );
   }
 
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = category === "All" || product.category === category;
+    const matchesSearch = product.name
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    const matchesCategory =
+      category === "All" || product.category === category;
+
     return matchesSearch && matchesCategory;
   });
 
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
+  const cartCount = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  function formatOptions(values) {
+    if (!values || typeof values !== "object") return "";
+
+    return Object.entries(values)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(" · ");
+  }
 
   return (
     <div className="store">
-      <div className="announcement">DISCOVER SOMETHING DIFFERENT · WELCOME TO UNIFIND</div>
+      <div className="announcement">
+        DISCOVER SOMETHING DIFFERENT · WELCOME TO UNIFIND
+      </div>
 
       <header className="header">
         <a className="logo" href="#">UNIFIND<span>.</span></a>
@@ -114,9 +223,10 @@ export default function App() {
           <button onClick={() => setShowLogin(true)} aria-label="Account">
             <User size={20} />
           </button>
+
           <button onClick={() => setShowCart(true)} aria-label="Shopping bag">
             <ShoppingBag size={20} />
-            <span>{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>
+            <span>{cartCount}</span>
           </button>
         </div>
       </header>
@@ -126,7 +236,9 @@ export default function App() {
           <p className="eyebrow">THE UNEXPECTED FINDS</p>
           <h1>Find your<br /><em>something.</em></h1>
           <p>Unique finds. Everyday prices. A little something for everyone.</p>
-          <a href="#shop" className="hero-button">EXPLORE THE COLLECTION</a>
+          <a href="#shop" className="hero-button">
+            EXPLORE THE COLLECTION
+          </a>
         </div>
       </section>
 
@@ -163,31 +275,56 @@ export default function App() {
         {loading ? (
           <p className="empty">Loading your finds...</p>
         ) : filteredProducts.length === 0 ? (
-          <p className="empty">No products found yet. New finds are coming soon!</p>
+          <p className="empty">
+            No products found yet. New finds are coming soon!
+          </p>
         ) : (
           <div className="product-grid">
-            {filteredProducts.map(product => (
-              <article className="product-card" key={product.id}>
-                <div className="product-image">
-                  <img
-                    src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
-                    alt={product.name}
-                  />
-                  {product.stock <= 0 && <span className="sold-out">SOLD OUT</span>}
-                </div>
-                <div className="product-info">
-                  <p>{product.category}</p>
-                  <h3>{product.name}</h3>
-                  <strong>₹{product.price}</strong>
-                  <button
-                    disabled={product.stock <= 0}
-                    onClick={() => addToCart(product)}
-                  >
-                    {product.stock <= 0 ? "OUT OF STOCK" : "ADD TO BAG"}
-                  </button>
-                </div>
-              </article>
-            ))}
+            {filteredProducts.map(product => {
+              const productVariants = variants.filter(
+                variant => variant.product_id === product.id
+              );
+
+              const hasVariants = productVariants.length > 0;
+              const availableStock = hasVariants
+                ? productVariants.reduce(
+                    (sum, variant) => sum + Math.max(0, variant.stock),
+                    0
+                  )
+                : product.stock;
+
+              return (
+                <article className="product-card" key={product.id}>
+                  <div className="product-image">
+                    <img
+                      src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
+                      alt={product.name}
+                    />
+
+                    {availableStock <= 0 && (
+                      <span className="sold-out">SOLD OUT</span>
+                    )}
+                  </div>
+
+                  <div className="product-info">
+                    <p>{product.category}</p>
+                    <h3>{product.name}</h3>
+                    <strong>₹{product.price}</strong>
+
+                    <button
+                      disabled={availableStock <= 0}
+                      onClick={() => openProduct(product)}
+                    >
+                      {availableStock <= 0
+                        ? "OUT OF STOCK"
+                        : hasVariants
+                          ? "SELECT OPTIONS"
+                          : "ADD TO BAG"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </main>
@@ -198,27 +335,125 @@ export default function App() {
         <p>© 2026 UNIFIND. All rights reserved.</p>
       </footer>
 
+      {selectedProduct && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setSelectedProduct(null);
+            setSelectedVariant(null);
+          }}
+        >
+          <div
+            className="modal variant-modal"
+            onClick={event => event.stopPropagation()}
+          >
+            <button
+              className="close"
+              onClick={() => {
+                setSelectedProduct(null);
+                setSelectedVariant(null);
+              }}
+            >
+              <X />
+            </button>
+
+            <p className="eyebrow">CHOOSE YOUR OPTION</p>
+            <h2>{selectedProduct.name}</h2>
+
+            <div className="variant-list">
+              {variants
+                .filter(variant => variant.product_id === selectedProduct.id)
+                .map(variant => (
+                  <button
+                    key={variant.id}
+                    className={`variant-option ${
+                      selectedVariant?.id === variant.id ? "selected" : ""
+                    }`}
+                    disabled={variant.stock <= 0}
+                    onClick={() => setSelectedVariant(variant)}
+                  >
+                    <span>
+                      <strong>{variant.variant_name}</strong>
+                      {formatOptions(variant.option_values) && (
+                        <small>{formatOptions(variant.option_values)}</small>
+                      )}
+                      <small>
+                        {variant.stock > 0
+                          ? `${variant.stock} available`
+                          : "Out of stock"}
+                      </small>
+                    </span>
+
+                    <strong>₹{variant.price}</strong>
+                  </button>
+                ))}
+            </div>
+
+            {selectedVariant && (
+              <p className="selected-price">
+                Selected price: ₹{selectedVariant.price}
+              </p>
+            )}
+
+            <button
+              className="primary"
+              disabled={!selectedVariant || selectedVariant.stock <= 0}
+              onClick={() => addToCart(selectedProduct, selectedVariant)}
+            >
+              ADD TO BAG
+            </button>
+          </div>
+        </div>
+      )}
+
       {showLogin && (
         <div className="modal-backdrop" onClick={() => setShowLogin(false)}>
           <div className="modal" onClick={event => event.stopPropagation()}>
-            <button className="close" onClick={() => setShowLogin(false)}><X /></button>
+            <button className="close" onClick={() => setShowLogin(false)}>
+              <X />
+            </button>
+
             <h2>{user ? "Your account" : "Welcome to UNIFIND"}</h2>
+
             {user ? (
               <>
                 <p>{user.email}</p>
-                <button className="primary" onClick={logout}>SIGN OUT <LogOut size={16} /></button>
+                <button className="primary" onClick={logout}>
+                  SIGN OUT <LogOut size={16} />
+                </button>
               </>
             ) : (
               <>
                 <form onSubmit={signIn}>
-                  <input type="email" placeholder="Email address" value={email} onChange={e => setEmail(e.target.value)} required />
-                  <input type="password" placeholder="Password (at least 6 characters)" value={password} onChange={e => setPassword(e.target.value)} minLength="6" required />
+                  <input
+                    type="email"
+                    placeholder="Email address"
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    required
+                  />
+
+                  <input
+                    type="password"
+                    placeholder="Password (at least 6 characters)"
+                    value={password}
+                    onChange={event => setPassword(event.target.value)}
+                    minLength="6"
+                    required
+                  />
+
                   <button className="primary" type="submit">SIGN IN</button>
-                  <button className="secondary" type="button" onClick={signUp}>CREATE ACCOUNT</button>
+                  <button className="secondary" type="button" onClick={signUp}>
+                    CREATE ACCOUNT
+                  </button>
                 </form>
-                <button className="google-button" onClick={googleLogin}>CONTINUE WITH GOOGLE</button>
+
+                <button className="google-button" onClick={googleLogin}>
+                  CONTINUE WITH GOOGLE
+                </button>
               </>
             )}
+
             {message && <p className="message">{message}</p>}
           </div>
         </div>
@@ -226,23 +461,67 @@ export default function App() {
 
       {showCart && (
         <div className="modal-backdrop" onClick={() => setShowCart(false)}>
-          <div className="modal cart-modal" onClick={event => event.stopPropagation()}>
-            <button className="close" onClick={() => setShowCart(false)}><X /></button>
-            <h2>Your bag ({cart.length})</h2>
-            {cart.length === 0 ? <p>Your bag is empty.</p> : (
+          <div
+            className="modal cart-modal"
+            onClick={event => event.stopPropagation()}
+          >
+            <button className="close" onClick={() => setShowCart(false)}>
+              <X />
+            </button>
+
+            <h2>Your bag ({cartCount})</h2>
+
+            {cart.length === 0 ? (
+              <p>Your bag is empty.</p>
+            ) : (
               <>
                 {cart.map(item => (
-                  <div className="cart-row" key={item.id}>
-                    <span>{item.name} × {item.quantity}</span>
+                  <div className="cart-row" key={item.cartKey}>
+                    <div className="cart-item-details">
+                      <span>{item.name}</span>
+
+                      {item.variant_name && (
+                        <small>{item.variant_name}</small>
+                      )}
+
+                      {formatOptions(item.option_values) && (
+                        <small>{formatOptions(item.option_values)}</small>
+                      )}
+
+                      <div className="quantity-controls">
+                        <button onClick={() => updateQuantity(item.cartKey, -1)}>
+                          −
+                        </button>
+                        <span>{item.quantity}</span>
+                        <button
+                          disabled={item.quantity >= item.stock}
+                          onClick={() => updateQuantity(item.cartKey, 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
                     <strong>₹{item.price * item.quantity}</strong>
                   </div>
                 ))}
+
                 <h3>Total: ₹{total}</h3>
-                <button className="primary" onClick={() => {
-                  setShowCart(false);
-                  setShowLogin(true);
-                  setMessage(user ? "Checkout will be connected next." : "Please sign in before checkout.");
-                }}>CONTINUE</button>
+
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setShowCart(false);
+                    setShowLogin(true);
+                    setMessage(
+                      user
+                        ? "Payment and checkout will be connected next."
+                        : "Please sign in before checkout."
+                    );
+                  }}
+                >
+                  CONTINUE
+                </button>
               </>
             )}
           </div>
