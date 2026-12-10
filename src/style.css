@@ -356,3 +356,107 @@ button { cursor: pointer; }
   .section-heading > span { font-size: 8px; }
   .hero { padding: 45px 7%; }
 }
+
+
+/* UNIFIND PRODUCT VARIANTS */
+
+.variant-modal {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.variant-modal .eyebrow {
+  color: #987c59;
+  margin-bottom: 10px;
+}
+
+.variant-list {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.variant-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 15px;
+  border: 1px solid #ded8ce;
+  background: white;
+  color: #191919;
+  text-align: left;
+}
+
+.variant-option.selected {
+  border: 2px solid #987c59;
+  background: #f2eee7;
+}
+
+.variant-option:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.variant-option span {
+  display: grid;
+  gap: 5px;
+}
+
+.variant-option small {
+  font-size: 11px;
+  color: #777;
+}
+
+.variant-option > strong {
+  white-space: nowrap;
+}
+
+.selected-price {
+  font-size: 13px;
+  color: #76634c;
+  margin: 15px 0;
+}
+
+.cart-item-details {
+  display: grid;
+  gap: 6px;
+}
+
+.cart-item-details small {
+  color: #777;
+  font-size: 11px;
+}
+
+.quantity-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.quantity-controls button {
+  width: 27px;
+  height: 27px;
+  border: 1px solid #ded8ce;
+  background: white;
+  color: #191919;
+}
+
+.quantity-controls button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.primary:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .variant-modal {
+    padding: 35px 20px;
+  }
+}
+
