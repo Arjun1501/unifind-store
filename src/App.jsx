@@ -148,6 +148,27 @@ export default function App() {
     return "Other Finds";
   }
 
+  // Return the gallery images for each product.
+  function getProductImages(product) {
+    const teamName = product.jerseySelection?.name || product.displayName || "";
+
+    if (
+      getStoreCategory(product) === "Football Jerseys" &&
+      teamName.toLowerCase() === "barcelona"
+    ) {
+      return [
+        "/images/jerseys/barcelona/barcelona-front.png",
+        "/images/jerseys/barcelona/barcelona-back.png",
+        "/images/jerseys/barcelona/barcelona-crest-detail.png",
+        "/images/jerseys/barcelona/barcelona-folded.png"
+      ];
+    }
+
+    return [
+      product.image_url || "https://placehold.co/600x750?text=UNIFIND"
+    ];
+  }
+
   function getVariantValues(variant) {
     return Object.values(variant.option_values || {})
       .map(value => String(value).toLowerCase());
@@ -642,17 +663,75 @@ export default function App() {
                 ? Math.min(...productVariants.map(variant => Number(variant.price)))
                 : Number(product.price);
 
+              const productImages = getProductImages(product);
+
               return (
                 <article className="product-card" key={product.displayKey}>
-                  <div
-                    className="product-image"
-                    onClick={() => openProduct(product, product.jerseySelection)}
-                    style={{ cursor: "pointer" }}
-                  >
-                    <img
-                      src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
-                      alt={product.displayName}
-                    />
+                  <div className="product-image">
+                    {productImages.length > 1 ? (
+                      <div
+                        className="product-image-gallery"
+                        aria-label={`${product.displayName} image gallery`}
+                        style={{
+                          display: "flex",
+                          width: "100%",
+                          height: "280px",
+                          overflowX: "auto",
+                          overflowY: "hidden",
+                          scrollSnapType: "x mandatory",
+                          WebkitOverflowScrolling: "touch",
+                          scrollbarWidth: "none"
+                        }}
+                      >
+                        {productImages.map((image, index) => (
+                          <div
+                            key={image}
+                            style={{
+                              flex: "0 0 100%",
+                              width: "100%",
+                              height: "100%",
+                              scrollSnapAlign: "start"
+                            }}
+                          >
+                            <img
+                              src={image}
+                              alt={`${product.displayName} view ${index + 1}`}
+                              loading="lazy"
+                              style={{
+                                display: "block",
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover"
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <img
+                        src={productImages[0]}
+                        alt={product.displayName}
+                        loading="lazy"
+                      />
+                    )}
+
+                    {productImages.length > 1 && (
+                      <span
+                        style={{
+                          position: "absolute",
+                          right: "10px",
+                          bottom: "10px",
+                          background: "rgba(0,0,0,0.65)",
+                          color: "#fff",
+                          fontSize: "10px",
+                          padding: "5px 8px",
+                          borderRadius: "20px",
+                          pointerEvents: "none"
+                        }}
+                      >
+                        SWIPE FOR MORE · {productImages.length} PHOTOS
+                      </span>
+                    )}
 
                     {availableStock <= 0 && (
                       <span className="sold-out">SOLD OUT</span>
