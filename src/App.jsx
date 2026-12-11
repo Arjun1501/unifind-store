@@ -20,6 +20,7 @@ export default function App() {
   const [showCart, setShowCart] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
+  const [selectedJerseyType, setSelectedJerseyType] = useState("");
 
   const categories = [
     "All",
@@ -150,6 +151,16 @@ export default function App() {
   function getVariantValues(variant) {
     return Object.values(variant.option_values || {})
       .map(value => String(value).toLowerCase());
+  }
+
+  // Finds a variant option by part of its key, such as "Type" or "Size".
+  function getVariantOption(variant, optionName) {
+    const options = variant.option_values || {};
+    const matchingEntry = Object.entries(options).find(([key]) =>
+      key.toLowerCase().includes(optionName.toLowerCase())
+    );
+
+    return matchingEntry ? String(matchingEntry[1]) : "";
   }
 
   function variantMatchesSelection(product, variant) {
@@ -298,6 +309,7 @@ export default function App() {
     if (productVariants.length > 0) {
       setSelectedProduct(product);
       setSelectedVariant(null);
+      setSelectedJerseyType("");
     } else if (product.stock > 0) {
       addToCart(product);
     } else {
@@ -343,6 +355,7 @@ export default function App() {
 
     setSelectedProduct(null);
     setSelectedVariant(null);
+    setSelectedJerseyType("");
   }
 
   function updateQuantity(cartKey, change) {
@@ -406,6 +419,32 @@ export default function App() {
     setSubcategory(item);
     setDetail("");
   }
+
+  // Prepare the selected product's variants for the jersey selector.
+  const selectedProductVariants = selectedProduct
+    ? variants.filter(variant =>
+        variant.product_id === selectedProduct.id &&
+        variantMatchesSelection(selectedProduct, variant)
+      )
+    : [];
+
+  const jerseyTypeOptions = [
+    ...new Set(
+      selectedProductVariants
+        .map(variant => getVariantOption(variant, "type"))
+        .filter(Boolean)
+    )
+  ];
+
+  const selectedJerseyVariants = selectedProductVariants.filter(
+    variant =>
+      getVariantOption(variant, "type") === selectedJerseyType
+  );
+
+  const showJerseySelector =
+    category === "Football Jerseys" &&
+    Boolean(detail) &&
+    jerseyTypeOptions.length > 0;
 
   return (
     <div className="store">
@@ -523,6 +562,11 @@ export default function App() {
                   )
                 : product.stock;
 
+              const displayName =
+                category === "Football Jerseys" && detail
+                  ? detail
+                  : product.name;
+
               return (
                 <article className="product-card" key={product.id}>
                   <div
@@ -532,7 +576,7 @@ export default function App() {
                   >
                     <img
                       src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
-                      alt={product.name}
+                      alt={displayName}
                     />
 
                     {availableStock <= 0 && (
@@ -542,7 +586,7 @@ export default function App() {
 
                   <div className="product-info">
                     <p>{getStoreCategory(product)}</p>
-                    <h3>{product.name}</h3>
+                    <h3>{displayName}</h3>
                     <strong>₹{product.price}</strong>
 
                     <button onClick={() => openProduct(product)}>
@@ -574,6 +618,7 @@ export default function App() {
           onClick={() => {
             setSelectedProduct(null);
             setSelectedVariant(null);
+            setSelectedJerseyType("");
           }}
         >
           <div
@@ -585,21 +630,82 @@ export default function App() {
               onClick={() => {
                 setSelectedProduct(null);
                 setSelectedVariant(null);
+                setSelectedJerseyType("");
               }}
             >
               <X />
             </button>
 
             <p className="eyebrow">CHOOSE YOUR OPTION</p>
-            <h2>{selectedProduct.name}</h2>
+            <h2>
+              {category === "Football Jerseys" && detail
+                ? `${detail} Jerseys`
+                : selectedProduct.name}
+            </h2>
 
-            <div className="variant-list">
-              {variants
-                .filter(variant =>
-                  variant.product_id === selectedProduct.id &&
-                  variantMatchesSelection(selectedProduct, variant)
-                )
-                .map(variant => (
+            {showJerseySelector ? (
+              <>
+                <p className="eyebrow">1. SELECT JERSEY TYPE</p>
+
+                <div className="categories subcategories">
+                  {jerseyTypeOptions.map(type => (
+                    <button
+                      key={type}
+                      className={selectedJerseyType === type ? "active" : ""}
+                      onClick={() => {
+                        setSelectedJerseyType(type);
+                        setSelectedVariant(null);
+                      }}
+                    >
+                      {type}
+                      {type.toLowerCase().includes("normal")
+                        ? " · ₹449"
+                        : type.toLowerCase().includes("embroidered")
+                          ? " · ₹649"
+                          : ""}
+                    </button>
+                  ))}
+                </div>
+
+                {selectedJerseyType && (
+                  <>
+                    <p className="eyebrow">2. SELECT SIZE</p>
+
+                    <div className="variant-list">
+                      {selectedJerseyVariants.map(variant => {
+                        const size = getVariantOption(variant, "size");
+
+                        return (
+                          <button
+                            key={variant.id}
+                            className={`variant-option ${
+                              selectedVariant?.id === variant.id
+                                ? "selected"
+                                : ""
+                            }`}
+                            disabled={variant.stock <= 0}
+                            onClick={() => setSelectedVariant(variant)}
+                          >
+                            <span>
+                              <strong>{size || variant.variant_name}</strong>
+                              <small>
+                                {variant.stock > 0
+                                  ? `${variant.stock} available`
+                                  : "Out of stock"}
+                              </small>
+                            </span>
+
+                            <strong>₹{variant.price}</strong>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <div className="variant-list">
+                {selectedProductVariants.map(variant => (
                   <button
                     key={variant.id}
                     className={`variant-option ${
@@ -623,7 +729,8 @@ export default function App() {
                     <strong>₹{variant.price}</strong>
                   </button>
                 ))}
-            </div>
+              </div>
+            )}
 
             {selectedVariant && (
               <p className="selected-price">
