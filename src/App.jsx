@@ -181,6 +181,49 @@ export default function App() {
     ];
   }
 
+  function getProductDescription(product) {
+    const category = getStoreCategory(product);
+    const name = (
+      product.displayName || product.name || ""
+    ).toLowerCase();
+
+    if (category === "Football Jerseys") {
+      return `Show your support for ${product.displayName || "your team"}. Choose your preferred jersey type and size before ordering.`;
+    }
+
+    if (category === "Phone Accessories") {
+      if (name.includes("silicone phone cover")) {
+        return "Find a phone cover that matches your style. Select your phone model and preferred colour.";
+      }
+
+      if (name.includes("charging cable protector")) {
+        return "A handy accessory to add to your everyday phone setup.";
+      }
+
+      if (name.includes("wireless pods")) {
+        return "Discover a convenient wireless audio accessory for everyday use.";
+      }
+    }
+
+    if (category === "AirPods Accessories") {
+      return "Give your AirPods a personal touch with a stylish protective case.";
+    }
+
+    if (category === "Keychains") {
+      return "Add a little personality to your keys, bag, or everyday accessories.";
+    }
+
+    if (category === "Jhumkas") {
+      return "Explore stylish earrings for everyday outfits and special occasions.";
+    }
+
+    if (category === "Perfumes") {
+      return "Explore our brand-inspired fragrance collection and choose the size that suits you.";
+    }
+
+    return "Discover something different with this curated UNIFIND find.";
+  }
+
   function getVariantValues(variant) {
     return Object.values(variant.option_values || {})
       .map(value => String(value).toLowerCase());
@@ -811,26 +854,91 @@ export default function App() {
                   : `₹${selectedPrice}`}
               </h2>
 
-              <p style={{ fontSize: "14px", color: "#777" }}>
-                {selectedStock > 0
-                  ? "In stock and ready to order"
-                  : "Currently out of stock"}
-              </p>
+              <div style={{
+                background: "#f7f6f3",
+                padding: "16px",
+                borderRadius: "9px",
+                margin: "16px 0"
+              }}>
+                <p style={{ fontWeight: 700, margin: "0 0 8px" }}>
+                  Product availability
+                </p>
 
-              <hr style={{ border: 0, borderTop: "1px solid #e5e5e5", margin: "22px 0" }} />
+                <p style={{
+                  fontSize: "14px",
+                  margin: 0,
+                  color: "#555"
+                }}>
+                  {selectedProductVariants.length > 0
+                    ? selectedVariant
+                      ? selectedVariant.stock > 0
+                        ? `${selectedVariant.stock} available`
+                        : "Currently out of stock"
+                      : "Select your options to check availability"
+                    : selectedStock > 0
+                      ? `${selectedStock} available`
+                      : "Currently out of stock"}
+                </p>
+              </div>
+
+              <div style={{ margin: "20px 0" }}>
+                <h3 style={{
+                  fontSize: "17px",
+                  marginBottom: "9px"
+                }}>
+                  Product Description
+                </h3>
+
+                <p style={{
+                  fontSize: "14px",
+                  lineHeight: 1.7,
+                  color: "#666",
+                  margin: 0
+                }}>
+                  {getProductDescription(detailProduct)}
+                </p>
+              </div>
+
+              <div style={{
+                border: "1px solid #e5e5e5",
+                borderRadius: "9px",
+                padding: "15px",
+                margin: "18px 0"
+              }}>
+                <p style={{
+                  fontWeight: 700,
+                  margin: "0 0 7px"
+                }}>
+                  <span style={{ marginRight: "7px" }}>🚚</span>
+                  Delivery Information
+                </p>
+
+                <p style={{
+                  fontSize: "13px",
+                  color: "#777",
+                  lineHeight: 1.6,
+                  margin: 0
+                }}>
+                  Delivery availability and estimated arrival will be confirmed before your order is placed.
+                </p>
+              </div>
+
+              <hr style={{
+                border: 0,
+                borderTop: "1px solid #e5e5e5",
+                margin: "22px 0"
+              }} />
 
               {showJerseySelector ? (
                 <>
                   <p className="eyebrow">SELECT JERSEY TYPE</p>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "9px",
-                      margin: "12px 0 22px"
-                    }}
-                  >
+                  <div style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "9px",
+                    margin: "12px 0 22px"
+                  }}>
                     {jerseyTypeOptions.map(type => (
                       <button
                         key={type}
@@ -859,14 +967,12 @@ export default function App() {
                     <>
                       <p className="eyebrow">SELECT SIZE</p>
 
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: "9px",
-                          margin: "12px 0 22px"
-                        }}
-                      >
+                      <div style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "9px",
+                        margin: "12px 0 22px"
+                      }}>
                         {selectedJerseyVariants.map(variant => {
                           const size = getVariantOption(variant, "size");
 
@@ -903,7 +1009,11 @@ export default function App() {
                 <>
                   <p className="eyebrow">SELECT YOUR OPTION</p>
 
-                  <div style={{ display: "grid", gap: "9px", margin: "12px 0 22px" }}>
+                  <div style={{
+                    display: "grid",
+                    gap: "9px",
+                    margin: "12px 0 22px"
+                  }}>
                     {selectedProductVariants.map(variant => (
                       <button
                         key={variant.id}
@@ -945,18 +1055,19 @@ export default function App() {
                 </>
               ) : null}
 
-              <p style={{ fontWeight: 600, marginBottom: "10px" }}>
+              <p style={{
+                fontWeight: 600,
+                marginBottom: "10px"
+              }}>
                 Quantity
               </p>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "18px",
-                  marginBottom: "22px"
-                }}
-              >
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "18px",
+                marginBottom: "22px"
+              }}>
                 <button
                   onClick={() => setProductQuantity(q => Math.max(1, q - 1))}
                   disabled={productQuantity <= 1}
@@ -988,7 +1099,11 @@ export default function App() {
                 </button>
               </div>
 
-              <p style={{ fontSize: "18px", fontWeight: 700, marginBottom: "18px" }}>
+              <p style={{
+                fontSize: "18px",
+                fontWeight: 700,
+                marginBottom: "18px"
+              }}>
                 Total: ₹{selectedPrice * productQuantity}
               </p>
 
@@ -1023,7 +1138,11 @@ export default function App() {
                 BUY NOW
               </button>
 
-              <p style={{ fontSize: "12px", color: "#777", marginTop: "16px" }}>
+              <p style={{
+                fontSize: "12px",
+                color: "#777",
+                marginTop: "16px"
+              }}>
                 Product availability is subject to stock.
               </p>
             </div>
@@ -1205,19 +1324,17 @@ export default function App() {
                         )}
 
                         {productImages.length > 1 && (
-                          <span
-                            style={{
-                              position: "absolute",
-                              right: "10px",
-                              bottom: "10px",
-                              background: "rgba(0,0,0,0.65)",
-                              color: "#fff",
-                              fontSize: "10px",
-                              padding: "5px 8px",
-                              borderRadius: "20px",
-                              pointerEvents: "none"
-                            }}
-                          >
+                          <span style={{
+                            position: "absolute",
+                            right: "10px",
+                            bottom: "10px",
+                            background: "rgba(0,0,0,0.65)",
+                            color: "#fff",
+                            fontSize: "10px",
+                            padding: "5px 8px",
+                            borderRadius: "20px",
+                            pointerEvents: "none"
+                          }}>
                             SWIPE FOR MORE · {productImages.length} PHOTOS
                           </span>
                         )}
@@ -1308,9 +1425,15 @@ export default function App() {
                     required
                   />
 
-                  <button className="primary" type="submit">SIGN IN</button>
+                  <button className="primary" type="submit">
+                    SIGN IN
+                  </button>
 
-                  <button className="secondary" type="button" onClick={signUp}>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={signUp}
+                  >
                     CREATE ACCOUNT
                   </button>
                 </form>
@@ -1398,22 +1521,20 @@ export default function App() {
       )}
 
       {message && !showLogin && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "18px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 1000,
-            background: "#222",
-            color: "white",
-            padding: "12px 18px",
-            borderRadius: "8px",
-            fontSize: "13px",
-            maxWidth: "90%",
-            textAlign: "center"
-          }}
-        >
+        <div style={{
+          position: "fixed",
+          bottom: "18px",
+          left: "50%",
+          transform: "translateX(-50%)",
+          zIndex: 1000,
+          background: "#222",
+          color: "white",
+          padding: "12px 18px",
+          borderRadius: "8px",
+          fontSize: "13px",
+          maxWidth: "90%",
+          textAlign: "center"
+        }}>
           {message}
           <button
             onClick={() => setMessage("")}
