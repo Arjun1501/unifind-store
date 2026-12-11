@@ -153,7 +153,6 @@ export default function App() {
       .map(value => String(value).toLowerCase());
   }
 
-  // Finds a variant option by part of its key, such as "Type" or "Size".
   function getVariantOption(variant, optionName) {
     const options = variant.option_values || {};
     const matchingEntry = Object.entries(options).find(([key]) =>
@@ -163,8 +162,13 @@ export default function App() {
     return matchingEntry ? String(matchingEntry[1]) : "";
   }
 
-  function variantMatchesSelection(product, variant) {
-    if (!subcategory) return true;
+  function variantMatchesSelection(
+    product,
+    variant,
+    selectedDetail = detail,
+    selectedSubcategory = subcategory
+  ) {
+    if (!selectedSubcategory) return true;
 
     const values = getVariantValues(variant);
     const variantText = [
@@ -177,21 +181,21 @@ export default function App() {
         variant.option_values?.Category || ""
       );
 
-      if (variantCategory !== subcategory) return false;
+      if (variantCategory !== selectedSubcategory) return false;
 
-      if (detail) {
-        return variantText.includes(detail.toLowerCase());
+      if (selectedDetail) {
+        return variantText.includes(selectedDetail.toLowerCase());
       }
 
       return true;
     }
 
     if (category === "Keychains") {
-      const searchTerm = subcategory === "Metal Kunai"
+      const searchTerm = selectedSubcategory === "Metal Kunai"
         ? "kunai"
-        : subcategory === "Plush Character"
+        : selectedSubcategory === "Plush Character"
           ? "character"
-          : subcategory.toLowerCase();
+          : selectedSubcategory.toLowerCase();
 
       return variantText.includes(searchTerm);
     }
@@ -299,11 +303,24 @@ export default function App() {
     setMessage("You have signed out.");
   }
 
-  function openProduct(product) {
+  function openProduct(product, jerseySelection = null) {
+    const chosenDetail = jerseySelection?.name || detail;
+    const chosenSubcategory = jerseySelection?.group || subcategory;
+
+    if (jerseySelection) {
+      setSubcategory(chosenSubcategory);
+      setDetail(chosenDetail);
+    }
+
     const productVariants = variants.filter(
       variant =>
         variant.product_id === product.id &&
-        variantMatchesSelection(product, variant)
+        variantMatchesSelection(
+          product,
+          variant,
+          chosenDetail,
+          chosenSubcategory
+        )
     );
 
     if (productVariants.length > 0) {
@@ -391,6 +408,56 @@ export default function App() {
     );
   });
 
+  // Turn the single jersey product into separate team cards.
+  const jerseyCardGroups =
+    category === "Football Jerseys"
+      ? subcategory === "Clubs" || subcategory === "Nations"
+        ? [subcategory]
+        : ["Clubs", "Nations"]
+      : [];
+
+  const jerseyCards = jerseyCardGroups.flatMap(group => {
+    const names = detail && subcategory === group
+      ? [detail]
+      : jerseyDetails[group];
+
+    return names.map(name => ({ group, name }));
+  });
+
+  const displayProducts =
+    category === "Football Jerseys"
+      ? filteredProducts.flatMap(product =>
+          jerseyCards
+            .filter(card =>
+              variants.some(variant =>
+                variant.product_id === product.id &&
+                variantMatchesSelection(
+                  product,
+                  variant,
+                  card.name,
+                  card.group
+                )
+              )
+            )
+            .filter(card =>
+              !search ||
+              card.name.toLowerCase().includes(search.toLowerCase()) ||
+              product.name.toLowerCase().includes(search.toLowerCase())
+            )
+            .map(card => ({
+              ...product,
+              displayName: card.name,
+              jerseySelection: card,
+              displayKey: `${product.id}-${card.group}-${card.name}`
+            }))
+        )
+      : filteredProducts.map(product => ({
+          ...product,
+          displayName: product.name,
+          jerseySelection: null,
+          displayKey: product.id
+        }));
+
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
@@ -420,7 +487,6 @@ export default function App() {
     setDetail("");
   }
 
-  // Prepare the selected product's variants for the jersey selector.
   const selectedProductVariants = selectedProduct
     ? variants.filter(variant =>
         variant.product_id === selectedProduct.id &&
@@ -539,7 +605,7 @@ export default function App() {
 
         {loading ? (
           <p className="empty">Loading your finds...</p>
-        ) : filteredProducts.length === 0 ? (
+        ) : displayProducts.length === 0 ? (
           <p className="empty">
             {category === "Handbags"
               ? "Handbags are coming soon. Stay tuned!"
@@ -547,14 +613,24 @@ export default function App() {
           </p>
         ) : (
           <div className="product-grid">
-            {filteredProducts.map(product => {
-              const productVariants = variants.filter(
-                variant =>
-                  variant.product_id === product.id &&
-                  variantMatchesSelection(product, variant)
-              );
+            {displayProducts.map(product => {
+              const productVariants = product.jerseySelection
+                ? variants.filter(variant =>
+                    variant.product_id === product.id &&
+                    variantMatchesSelection(
+                      product,
+                      variant,
+                      product.jerseySelection.name,
+                      product.jerseySelection.group
+                    )
+                  )
+                : variants.filter(variant =>
+                    variant.product_id === product.id &&
+                    variantMatchesSelection(product, variant)
+                  );
 
               const hasVariants = productVariants.length > 0;
+
               const availableStock = hasVariants
                 ? productVariants.reduce(
                     (sum, variant) => sum + Math.max(0, variant.stock),
@@ -562,21 +638,20 @@ export default function App() {
                   )
                 : product.stock;
 
-              const displayName =
-                category === "Football Jerseys" && detail
-                  ? detail
-                  : product.name;
+              const startingPrice = hasVariants
+                ? Math.min(...productVariants.map(variant => Number(variant.price)))
+                : Number(product.price);
 
               return (
-                <article className="product-card" key={product.id}>
+                <article className="product-card" key={product.displayKey}>
                   <div
                     className="product-image"
-                    onClick={() => openProduct(product)}
+                    onClick={() => openProduct(product, product.jerseySelection)}
                     style={{ cursor: "pointer" }}
                   >
                     <img
                       src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
-                      alt={displayName}
+                      alt={product.displayName}
                     />
 
                     {availableStock <= 0 && (
@@ -585,11 +660,23 @@ export default function App() {
                   </div>
 
                   <div className="product-info">
-                    <p>{getStoreCategory(product)}</p>
-                    <h3>{displayName}</h3>
-                    <strong>₹{product.price}</strong>
+                    <p>
+                      {product.jerseySelection
+                        ? product.jerseySelection.group
+                        : getStoreCategory(product)}
+                    </p>
 
-                    <button onClick={() => openProduct(product)}>
+                    <h3>{product.displayName}</h3>
+
+                    <strong>
+                      {product.jerseySelection
+                        ? `From ₹${startingPrice}`
+                        : `₹${product.price}`}
+                    </strong>
+
+                    <button
+                      onClick={() => openProduct(product, product.jerseySelection)}
+                    >
                       {availableStock <= 0
                         ? hasVariants
                           ? "VIEW OPTIONS"
@@ -637,6 +724,7 @@ export default function App() {
             </button>
 
             <p className="eyebrow">CHOOSE YOUR OPTION</p>
+
             <h2>
               {category === "Football Jerseys" && detail
                 ? `${detail} Jerseys`
@@ -679,9 +767,7 @@ export default function App() {
                           <button
                             key={variant.id}
                             className={`variant-option ${
-                              selectedVariant?.id === variant.id
-                                ? "selected"
-                                : ""
+                              selectedVariant?.id === variant.id ? "selected" : ""
                             }`}
                             disabled={variant.stock <= 0}
                             onClick={() => setSelectedVariant(variant)}
@@ -716,9 +802,11 @@ export default function App() {
                   >
                     <span>
                       <strong>{variant.variant_name}</strong>
+
                       {formatOptions(variant.option_values) && (
                         <small>{formatOptions(variant.option_values)}</small>
                       )}
+
                       <small>
                         {variant.stock > 0
                           ? `${variant.stock} available`
@@ -786,6 +874,7 @@ export default function App() {
                   />
 
                   <button className="primary" type="submit">SIGN IN</button>
+
                   <button className="secondary" type="button" onClick={signUp}>
                     CREATE ACCOUNT
                   </button>
@@ -835,7 +924,9 @@ export default function App() {
                         <button onClick={() => updateQuantity(item.cartKey, -1)}>
                           −
                         </button>
+
                         <span>{item.quantity}</span>
+
                         <button
                           disabled={item.quantity >= item.stock}
                           onClick={() => updateQuantity(item.cartKey, 1)}
