@@ -36,20 +36,12 @@ export default function App() {
   const subcategoryOptions = {
     "Phone Accessories": [
       "Silicone Phone Covers",
-      "Charging Cable Protectors"
+      "Charging Cable Protectors",
+      "Wireless Pods"
     ],
-    "AirPods Accessories": [
-      "AirPods Cases"
-    ],
-    "Football Jerseys": [
-      "Clubs",
-      "Nations"
-    ],
-    "Jhumkas": [
-      "Traditional",
-      "Mirror Work",
-      "Pearl"
-    ],
+    "AirPods Accessories": ["AirPods Cases"],
+    "Football Jerseys": ["Clubs", "Nations"],
+    "Jhumkas": ["Traditional", "Mirror Work", "Pearl"],
     "Keychains": [
       "Naruto",
       "One Piece",
@@ -57,13 +49,8 @@ export default function App() {
       "Metal Kunai",
       "Plush Character"
     ],
-    "Perfumes": [
-      "50ml",
-      "100ml"
-    ],
-    "Handbags": [
-      "Coming Soon"
-    ]
+    "Perfumes": ["50ml", "100ml"],
+    "Handbags": ["Coming Soon"]
   };
 
   const jerseyDetails = {
@@ -74,13 +61,7 @@ export default function App() {
       "Manchester City",
       "Chelsea"
     ],
-    Nations: [
-      "Spain",
-      "England",
-      "Japan",
-      "Portugal",
-      "Germany"
-    ]
+    Nations: ["Spain", "England", "Japan", "Portugal", "Germany"]
   };
 
   useEffect(() => {
@@ -135,29 +116,23 @@ export default function App() {
   }
 
   function getStoreCategory(product) {
-    const name = product.name.toLowerCase();
+    const name = (product.name || "").toLowerCase();
     const dbCategory = (product.category || "").toLowerCase();
+    const dbSubcategory = (product.subcategory || "").toLowerCase();
 
-    if (name.includes("silicone phone cover") ||
-        name.includes("charging cable protector")) {
+    if (
+      name.includes("silicone phone cover") ||
+      name.includes("charging cable protector") ||
+      name.includes("wireless pods") ||
+      dbSubcategory === "wireless pods"
+    ) {
       return "Phone Accessories";
     }
 
-    if (name.includes("airpods case")) {
-      return "AirPods Accessories";
-    }
-
-    if (name.includes("football jersey")) {
-      return "Football Jerseys";
-    }
-
-    if (name.includes("jhumka")) {
-      return "Jhumkas";
-    }
-
-    if (name.includes("keychain")) {
-      return "Keychains";
-    }
+    if (name.includes("airpods case")) return "AirPods Accessories";
+    if (name.includes("football jersey")) return "Football Jerseys";
+    if (name.includes("jhumka")) return "Jhumkas";
+    if (name.includes("keychain")) return "Keychains";
 
     if (
       dbCategory === "perfumes" ||
@@ -167,9 +142,7 @@ export default function App() {
       return "Perfumes";
     }
 
-    if (name.includes("handbag")) {
-      return "Handbags";
-    }
+    if (name.includes("handbag")) return "Handbags";
 
     return "Other Finds";
   }
@@ -218,7 +191,7 @@ export default function App() {
   function productMatchesSubcategory(product) {
     if (!subcategory) return true;
 
-    const name = product.name.toLowerCase();
+    const name = (product.name || "").toLowerCase();
     const productSubcategory = (
       product.subcategory || ""
     ).toLowerCase();
@@ -294,7 +267,11 @@ export default function App() {
       options: { emailRedirectTo: window.location.origin }
     });
 
-    setMessage(error ? error.message : "Account created! Check your email to confirm it.");
+    setMessage(
+      error
+        ? error.message
+        : "Account created! Check your email to confirm it."
+    );
   }
 
   async function googleLogin() {
@@ -321,8 +298,10 @@ export default function App() {
     if (productVariants.length > 0) {
       setSelectedProduct(product);
       setSelectedVariant(null);
-    } else {
+    } else if (product.stock > 0) {
       addToCart(product);
+    } else {
+      setMessage("This product is currently out of stock.");
     }
   }
 
@@ -384,7 +363,7 @@ export default function App() {
   }
 
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name
+    const matchesSearch = (product.name || "")
       .toLowerCase()
       .includes(search.toLowerCase());
 
@@ -546,7 +525,11 @@ export default function App() {
 
               return (
                 <article className="product-card" key={product.id}>
-                  <div className="product-image">
+                  <div
+                    className="product-image"
+                    onClick={() => openProduct(product)}
+                    style={{ cursor: "pointer" }}
+                  >
                     <img
                       src={product.image_url || "https://placehold.co/600x750?text=UNIFIND"}
                       alt={product.name}
@@ -562,12 +545,11 @@ export default function App() {
                     <h3>{product.name}</h3>
                     <strong>₹{product.price}</strong>
 
-                    <button
-                      disabled={availableStock <= 0}
-                      onClick={() => openProduct(product)}
-                    >
+                    <button onClick={() => openProduct(product)}>
                       {availableStock <= 0
-                        ? "OUT OF STOCK"
+                        ? hasVariants
+                          ? "VIEW OPTIONS"
+                          : "SOLD OUT"
                         : hasVariants
                           ? "SELECT OPTIONS"
                           : "ADD TO BAG"}
