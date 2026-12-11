@@ -1,7 +1,18 @@
 
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import { Search, ShoppingBag, User, X, LogOut } from "lucide-react";
+import {
+  Search,
+  ShoppingBag,
+  User,
+  X,
+  LogOut,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus
+} from "lucide-react";
 
 export default function App() {
   const [products, setProducts] = useState([]);
@@ -18,9 +29,13 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [showCart, setShowCart] = useState(false);
+
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [detailProduct, setDetailProduct] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [selectedJerseyType, setSelectedJerseyType] = useState("");
+  const [productQuantity, setProductQuantity] = useState(1);
+  const [galleryIndex, setGalleryIndex] = useState(0);
 
   const categories = [
     "All",
@@ -42,16 +57,16 @@ export default function App() {
     ],
     "AirPods Accessories": ["AirPods Cases"],
     "Football Jerseys": ["Clubs", "Nations"],
-    "Jhumkas": ["Traditional", "Mirror Work", "Pearl"],
-    "Keychains": [
+    Jhumkas: ["Traditional", "Mirror Work", "Pearl"],
+    Keychains: [
       "Naruto",
       "One Piece",
       "Tom & Jerry",
       "Metal Kunai",
       "Plush Character"
     ],
-    "Perfumes": ["50ml", "100ml"],
-    "Handbags": ["Coming Soon"]
+    Perfumes: ["50ml", "100ml"],
+    Handbags: ["Coming Soon"]
   };
 
   const jerseyDetails = {
@@ -126,9 +141,7 @@ export default function App() {
       name.includes("charging cable protector") ||
       name.includes("wireless pods") ||
       dbSubcategory === "wireless pods"
-    ) {
-      return "Phone Accessories";
-    }
+    ) return "Phone Accessories";
 
     if (name.includes("airpods case")) return "AirPods Accessories";
     if (name.includes("football jersey")) return "Football Jerseys";
@@ -139,18 +152,16 @@ export default function App() {
       dbCategory === "perfumes" ||
       name.includes("perfume") ||
       name.includes("eau de parfum")
-    ) {
-      return "Perfumes";
-    }
+    ) return "Perfumes";
 
     if (name.includes("handbag")) return "Handbags";
 
     return "Other Finds";
   }
 
-  // Return the gallery images for each product.
   function getProductImages(product) {
-    const teamName = product.jerseySelection?.name || product.displayName || "";
+    const teamName =
+      product.jerseySelection?.name || product.displayName || "";
 
     if (
       getStoreCategory(product) === "Football Jerseys" &&
@@ -165,7 +176,8 @@ export default function App() {
     }
 
     return [
-      product.image_url || "https://placehold.co/600x750?text=UNIFIND"
+      product.image_url ||
+      "https://placehold.co/600x750?text=UNIFIND"
     ];
   }
 
@@ -197,7 +209,7 @@ export default function App() {
       ...values
     ].join(" ").toLowerCase();
 
-    if (category === "Football Jerseys") {
+    if (getStoreCategory(product) === "Football Jerseys") {
       const variantCategory = String(
         variant.option_values?.Category || ""
       );
@@ -211,7 +223,7 @@ export default function App() {
       return true;
     }
 
-    if (category === "Keychains") {
+    if (getStoreCategory(product) === "Keychains") {
       const searchTerm = selectedSubcategory === "Metal Kunai"
         ? "kunai"
         : selectedSubcategory === "Plush Character"
@@ -324,53 +336,56 @@ export default function App() {
     setMessage("You have signed out.");
   }
 
-  function openProduct(product, jerseySelection = null) {
-    const chosenDetail = jerseySelection?.name || detail;
-    const chosenSubcategory = jerseySelection?.group || subcategory;
+  function openProduct(product) {
+    const chosenDetail = product.jerseySelection?.name || detail;
+    const chosenSubcategory =
+      product.jerseySelection?.group || subcategory;
 
-    if (jerseySelection) {
+    if (product.jerseySelection) {
       setSubcategory(chosenSubcategory);
       setDetail(chosenDetail);
     }
 
-    const productVariants = variants.filter(
-      variant =>
-        variant.product_id === product.id &&
-        variantMatchesSelection(
-          product,
-          variant,
-          chosenDetail,
-          chosenSubcategory
-        )
-    );
-
-    if (productVariants.length > 0) {
-      setSelectedProduct(product);
-      setSelectedVariant(null);
-      setSelectedJerseyType("");
-    } else if (product.stock > 0) {
-      addToCart(product);
-    } else {
-      setMessage("This product is currently out of stock.");
-    }
+    setSelectedProduct(product);
+    setDetailProduct(product);
+    setSelectedVariant(null);
+    setSelectedJerseyType("");
+    setProductQuantity(1);
+    setGalleryIndex(0);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function addToCart(product, variant = null) {
-    const price = variant ? variant.price : product.price;
-    const stock = variant ? variant.stock : product.stock;
+  function closeProductPage() {
+    setDetailProduct(null);
+    setSelectedProduct(null);
+    setSelectedVariant(null);
+    setSelectedJerseyType("");
+    setProductQuantity(1);
+    setGalleryIndex(0);
+  }
+
+  function addToCart(product, variant = null, quantity = 1) {
+    const price = Number(variant ? variant.price : product.price);
+    const stock = Number(variant ? variant.stock : product.stock);
     const key = variant ? variant.id : product.id;
 
-    if (stock <= 0) return;
+    if (stock <= 0 || quantity > stock) {
+      setMessage("Sorry, this quantity is not available.");
+      return false;
+    }
 
     setCart(current => {
       const existing = current.find(item => item.cartKey === key);
 
       if (existing) {
-        if (existing.quantity >= stock) return current;
+        if (existing.quantity + quantity > stock) {
+          setMessage("You have reached the available stock limit.");
+          return current;
+        }
 
         return current.map(item =>
           item.cartKey === key
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
@@ -381,19 +396,53 @@ export default function App() {
           cartKey: key,
           id: product.id,
           variant_id: variant?.id || null,
-          name: product.name,
+          name: product.displayName || product.name,
           variant_name: variant?.variant_name || null,
           option_values: variant?.option_values || {},
           price,
           stock,
-          quantity: 1
+          quantity
         }
       ];
     });
 
-    setSelectedProduct(null);
-    setSelectedVariant(null);
-    setSelectedJerseyType("");
+    return true;
+  }
+
+  function handleAddToBag() {
+    if (selectedProductVariants.length > 0 && !selectedVariant) {
+      setMessage("Please select your product options first.");
+      return;
+    }
+
+    const success = addToCart(
+      selectedProduct,
+      selectedVariant,
+      productQuantity
+    );
+
+    if (success) {
+      closeProductPage();
+      setMessage("Added to your bag!");
+    }
+  }
+
+  function handleBuyNow() {
+    if (selectedProductVariants.length > 0 && !selectedVariant) {
+      setMessage("Please select your product options first.");
+      return;
+    }
+
+    const success = addToCart(
+      selectedProduct,
+      selectedVariant,
+      productQuantity
+    );
+
+    if (success) {
+      closeProductPage();
+      setShowCart(true);
+    }
   }
 
   function updateQuantity(cartKey, change) {
@@ -429,7 +478,6 @@ export default function App() {
     );
   });
 
-  // Turn the single jersey product into separate team cards.
   const jerseyCardGroups =
     category === "Football Jerseys"
       ? subcategory === "Clubs" || subcategory === "Nations"
@@ -479,6 +527,57 @@ export default function App() {
           displayKey: product.id
         }));
 
+  const selectedProductVariants = selectedProduct
+    ? variants.filter(variant =>
+        variant.product_id === selectedProduct.id &&
+        variantMatchesSelection(
+          selectedProduct,
+          variant,
+          selectedProduct.jerseySelection?.name || detail,
+          selectedProduct.jerseySelection?.group || subcategory
+        )
+      )
+    : [];
+
+  const jerseyTypeOptions = [
+    ...new Set(
+      selectedProductVariants
+        .map(variant => getVariantOption(variant, "type"))
+        .filter(Boolean)
+    )
+  ];
+
+  const selectedJerseyVariants = selectedProductVariants.filter(
+    variant =>
+      getVariantOption(variant, "type") === selectedJerseyType
+  );
+
+  const showJerseySelector =
+    selectedProduct &&
+    getStoreCategory(selectedProduct) === "Football Jerseys" &&
+    Boolean(selectedProduct.jerseySelection?.name || detail) &&
+    jerseyTypeOptions.length > 0;
+
+  const selectedPrice = selectedVariant
+    ? Number(selectedVariant.price)
+    : selectedProductVariants.length > 0
+      ? Math.min(...selectedProductVariants.map(v => Number(v.price)))
+      : Number(selectedProduct?.price || 0);
+
+  const selectedStock = selectedVariant
+    ? Number(selectedVariant.stock)
+    : selectedProductVariants.length > 0
+      ? selectedProductVariants.reduce(
+          (sum, variant) => sum + Math.max(0, Number(variant.stock)),
+          0
+        )
+      : Number(selectedProduct?.stock || 0);
+
+  const canPurchase =
+    selectedProductVariants.length > 0
+      ? Boolean(selectedVariant && selectedVariant.stock > 0)
+      : Number(selectedProduct?.stock || 0) > 0;
+
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
@@ -498,6 +597,7 @@ export default function App() {
   }
 
   function selectCategory(item) {
+    closeProductPage();
     setCategory(item);
     setSubcategory("");
     setDetail("");
@@ -508,30 +608,20 @@ export default function App() {
     setDetail("");
   }
 
-  const selectedProductVariants = selectedProduct
-    ? variants.filter(variant =>
-        variant.product_id === selectedProduct.id &&
-        variantMatchesSelection(selectedProduct, variant)
-      )
+  const detailImages = detailProduct
+    ? getProductImages(detailProduct)
     : [];
 
-  const jerseyTypeOptions = [
-    ...new Set(
-      selectedProductVariants
-        .map(variant => getVariantOption(variant, "type"))
-        .filter(Boolean)
-    )
-  ];
+  function changeGallery(direction) {
+    setGalleryIndex(current => {
+      const next = current + direction;
 
-  const selectedJerseyVariants = selectedProductVariants.filter(
-    variant =>
-      getVariantOption(variant, "type") === selectedJerseyType
-  );
+      if (next < 0) return detailImages.length - 1;
+      if (next >= detailImages.length) return 0;
 
-  const showJerseySelector =
-    category === "Football Jerseys" &&
-    Boolean(detail) &&
-    jerseyTypeOptions.length > 0;
+      return next;
+    });
+  }
 
   return (
     <div className="store">
@@ -540,7 +630,13 @@ export default function App() {
       </div>
 
       <header className="header">
-        <a className="logo" href="#">UNIFIND<span>.</span></a>
+        <a
+          className="logo"
+          href="#shop"
+          onClick={closeProductPage}
+        >
+          UNIFIND<span>.</span>
+        </a>
 
         <div className="header-actions">
           <button onClick={() => setShowLogin(true)} aria-label="Account">
@@ -554,366 +650,626 @@ export default function App() {
         </div>
       </header>
 
-      <section className="hero">
-        <div className="hero-content">
-          <p className="eyebrow">THE UNEXPECTED FINDS</p>
-          <h1>Find your<br /><em>something.</em></h1>
-          <p>Unique finds. Everyday prices. A little something for everyone.</p>
-          <a href="#shop" className="hero-button">
-            EXPLORE THE COLLECTION
-          </a>
-        </div>
-      </section>
-
-      <main id="shop" className="shop">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">CURATED FOR YOU</p>
-            <h2>Explore our finds</h2>
-          </div>
-          <span>{products.length} PRODUCTS</span>
-        </div>
-
-        <div className="search-box">
-          <Search size={18} />
-          <input
-            placeholder="Search for something..."
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-          />
-        </div>
-
-        <div className="categories">
-          {categories.map(item => (
-            <button
-              key={item}
-              className={category === item ? "active" : ""}
-              onClick={() => selectCategory(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-
-        {category !== "All" && subcategoryOptions[category] && (
-          <div className="categories subcategories">
-            {subcategoryOptions[category].map(item => (
-              <button
-                key={item}
-                className={subcategory === item ? "active" : ""}
-                onClick={() => selectSubcategory(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {category === "Football Jerseys" &&
-          (subcategory === "Clubs" || subcategory === "Nations") && (
-          <div className="categories subcategories">
-            {jerseyDetails[subcategory].map(item => (
-              <button
-                key={item}
-                className={detail === item ? "active" : ""}
-                onClick={() => setDetail(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {loading ? (
-          <p className="empty">Loading your finds...</p>
-        ) : displayProducts.length === 0 ? (
-          <p className="empty">
-            {category === "Handbags"
-              ? "Handbags are coming soon. Stay tuned!"
-              : "No products found yet. New finds are coming soon!"}
-          </p>
-        ) : (
-          <div className="product-grid">
-            {displayProducts.map(product => {
-              const productVariants = product.jerseySelection
-                ? variants.filter(variant =>
-                    variant.product_id === product.id &&
-                    variantMatchesSelection(
-                      product,
-                      variant,
-                      product.jerseySelection.name,
-                      product.jerseySelection.group
-                    )
-                  )
-                : variants.filter(variant =>
-                    variant.product_id === product.id &&
-                    variantMatchesSelection(product, variant)
-                  );
-
-              const hasVariants = productVariants.length > 0;
-
-              const availableStock = hasVariants
-                ? productVariants.reduce(
-                    (sum, variant) => sum + Math.max(0, variant.stock),
-                    0
-                  )
-                : product.stock;
-
-              const startingPrice = hasVariants
-                ? Math.min(...productVariants.map(variant => Number(variant.price)))
-                : Number(product.price);
-
-              const productImages = getProductImages(product);
-
-              return (
-                <article className="product-card" key={product.displayKey}>
-                  <div className="product-image">
-                    {productImages.length > 1 ? (
-                      <div
-                        className="product-image-gallery"
-                        aria-label={`${product.displayName} image gallery`}
-                        style={{
-                          display: "flex",
-                          width: "100%",
-                          height: "280px",
-                          overflowX: "auto",
-                          overflowY: "hidden",
-                          scrollSnapType: "x mandatory",
-                          WebkitOverflowScrolling: "touch",
-                          scrollbarWidth: "none"
-                        }}
-                      >
-                        {productImages.map((image, index) => (
-                          <div
-                            key={image}
-                            style={{
-                              flex: "0 0 100%",
-                              width: "100%",
-                              height: "100%",
-                              scrollSnapAlign: "start"
-                            }}
-                          >
-                            <img
-                              src={image}
-                              alt={`${product.displayName} view ${index + 1}`}
-                              loading="lazy"
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                height: "100%",
-                                objectFit: "cover"
-                              }}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <img
-                        src={productImages[0]}
-                        alt={product.displayName}
-                        loading="lazy"
-                      />
-                    )}
-
-                    {productImages.length > 1 && (
-                      <span
-                        style={{
-                          position: "absolute",
-                          right: "10px",
-                          bottom: "10px",
-                          background: "rgba(0,0,0,0.65)",
-                          color: "#fff",
-                          fontSize: "10px",
-                          padding: "5px 8px",
-                          borderRadius: "20px",
-                          pointerEvents: "none"
-                        }}
-                      >
-                        SWIPE FOR MORE · {productImages.length} PHOTOS
-                      </span>
-                    )}
-
-                    {availableStock <= 0 && (
-                      <span className="sold-out">SOLD OUT</span>
-                    )}
-                  </div>
-
-                  <div className="product-info">
-                    <p>
-                      {product.jerseySelection
-                        ? product.jerseySelection.group
-                        : getStoreCategory(product)}
-                    </p>
-
-                    <h3>{product.displayName}</h3>
-
-                    <strong>
-                      {product.jerseySelection
-                        ? `From ₹${startingPrice}`
-                        : `₹${product.price}`}
-                    </strong>
-
-                    <button
-                      onClick={() => openProduct(product, product.jerseySelection)}
-                    >
-                      {availableStock <= 0
-                        ? hasVariants
-                          ? "VIEW OPTIONS"
-                          : "SOLD OUT"
-                        : hasVariants
-                          ? "SELECT OPTIONS"
-                          : "ADD TO BAG"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </main>
-
-      <footer className="footer">
-        <h2>UNIFIND.</h2>
-        <p>Find your something.</p>
-        <p>© 2026 UNIFIND. All rights reserved.</p>
-      </footer>
-
-      {selectedProduct && (
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            setSelectedProduct(null);
-            setSelectedVariant(null);
-            setSelectedJerseyType("");
+      {detailProduct ? (
+        <main
+          className="product-detail-page"
+          style={{
+            maxWidth: "1150px",
+            margin: "0 auto",
+            padding: "22px 16px 60px"
           }}
         >
-          <div
-            className="modal variant-modal"
-            onClick={event => event.stopPropagation()}
+          <button
+            onClick={closeProductPage}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              border: "none",
+              background: "transparent",
+              padding: "10px 0 22px",
+              cursor: "pointer",
+              fontSize: "14px"
+            }}
           >
-            <button
-              className="close"
-              onClick={() => {
-                setSelectedProduct(null);
-                setSelectedVariant(null);
-                setSelectedJerseyType("");
-              }}
-            >
-              <X />
-            </button>
+            <ArrowLeft size={19} /> Back to shopping
+          </button>
 
-            <p className="eyebrow">CHOOSE YOUR OPTION</p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+              gap: "30px",
+              alignItems: "start"
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  position: "relative",
+                  width: "100%",
+                  background: "#f5f3f0",
+                  borderRadius: "12px",
+                  overflow: "hidden"
+                }}
+              >
+                <img
+                  src={detailImages[galleryIndex]}
+                  alt={`${detailProduct.displayName} photo ${galleryIndex + 1}`}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    aspectRatio: "4 / 5",
+                    objectFit: "cover"
+                  }}
+                />
 
-            <h2>
-              {category === "Football Jerseys" && detail
-                ? `${detail} Jerseys`
-                : selectedProduct.name}
-            </h2>
-
-            {showJerseySelector ? (
-              <>
-                <p className="eyebrow">1. SELECT JERSEY TYPE</p>
-
-                <div className="categories subcategories">
-                  {jerseyTypeOptions.map(type => (
+                {detailImages.length > 1 && (
+                  <>
                     <button
-                      key={type}
-                      className={selectedJerseyType === type ? "active" : ""}
-                      onClick={() => {
-                        setSelectedJerseyType(type);
-                        setSelectedVariant(null);
+                      onClick={() => changeGallery(-1)}
+                      aria-label="Previous photo"
+                      style={{
+                        position: "absolute",
+                        left: "10px",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        border: "none",
+                        borderRadius: "50%",
+                        background: "white",
+                        width: "38px",
+                        height: "38px",
+                        cursor: "pointer"
                       }}
                     >
-                      {type}
-                      {type.toLowerCase().includes("normal")
-                        ? " · ₹449"
-                        : type.toLowerCase().includes("embroidered")
-                          ? " · ₹649"
-                          : ""}
+                      <ChevronLeft />
+                    </button>
+
+                    <button
+                      onClick={() => changeGallery(1)}
+                      aria-label="Next photo"
+                      style={{
+                        position: "absolute",
+                        right: "10px",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        border: "none",
+                        borderRadius: "50%",
+                        background: "white",
+                        width: "38px",
+                        height: "38px",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {detailImages.length > 1 && (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "9px",
+                    overflowX: "auto",
+                    padding: "12px 0"
+                  }}
+                >
+                  {detailImages.map((image, index) => (
+                    <button
+                      key={image}
+                      onClick={() => setGalleryIndex(index)}
+                      style={{
+                        flex: "0 0 68px",
+                        padding: "2px",
+                        border: galleryIndex === index
+                          ? "2px solid #222"
+                          : "1px solid #ddd",
+                        borderRadius: "7px",
+                        background: "white",
+                        overflow: "hidden",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <img
+                        src={image}
+                        alt={`Thumbnail ${index + 1}`}
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          aspectRatio: "1",
+                          objectFit: "cover"
+                        }}
+                      />
                     </button>
                   ))}
                 </div>
+              )}
+            </div>
 
-                {selectedJerseyType && (
-                  <>
-                    <p className="eyebrow">2. SELECT SIZE</p>
+            <div style={{ padding: "5px 0" }}>
+              <p className="eyebrow">
+                {detailProduct.jerseySelection
+                  ? "FOOTBALL JERSEYS"
+                  : getStoreCategory(detailProduct)}
+              </p>
 
-                    <div className="variant-list">
-                      {selectedJerseyVariants.map(variant => {
-                        const size = getVariantOption(variant, "size");
+              <h1
+                style={{
+                  fontSize: "clamp(26px, 5vw, 36px)",
+                  lineHeight: 1.2,
+                  margin: "8px 0 12px"
+                }}
+              >
+                {detailProduct.displayName}
+              </h1>
 
-                        return (
-                          <button
-                            key={variant.id}
-                            className={`variant-option ${
-                              selectedVariant?.id === variant.id ? "selected" : ""
-                            }`}
-                            disabled={variant.stock <= 0}
-                            onClick={() => setSelectedVariant(variant)}
-                          >
-                            <span>
-                              <strong>{size || variant.variant_name}</strong>
-                              <small>
-                                {variant.stock > 0
-                                  ? `${variant.stock} available`
-                                  : "Out of stock"}
-                              </small>
-                            </span>
+              <h2 style={{ fontSize: "25px", margin: "12px 0" }}>
+                {selectedProductVariants.length > 0
+                  ? `From ₹${selectedPrice}`
+                  : `₹${selectedPrice}`}
+              </h2>
 
-                            <strong>₹{variant.price}</strong>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
-              </>
-            ) : (
-              <div className="variant-list">
-                {selectedProductVariants.map(variant => (
-                  <button
-                    key={variant.id}
-                    className={`variant-option ${
-                      selectedVariant?.id === variant.id ? "selected" : ""
-                    }`}
-                    disabled={variant.stock <= 0}
-                    onClick={() => setSelectedVariant(variant)}
+              <p style={{ fontSize: "14px", color: "#777" }}>
+                {selectedStock > 0
+                  ? "In stock and ready to order"
+                  : "Currently out of stock"}
+              </p>
+
+              <hr style={{ border: 0, borderTop: "1px solid #e5e5e5", margin: "22px 0" }} />
+
+              {showJerseySelector ? (
+                <>
+                  <p className="eyebrow">SELECT JERSEY TYPE</p>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: "9px",
+                      margin: "12px 0 22px"
+                    }}
                   >
-                    <span>
-                      <strong>{variant.variant_name}</strong>
+                    {jerseyTypeOptions.map(type => (
+                      <button
+                        key={type}
+                        onClick={() => {
+                          setSelectedJerseyType(type);
+                          setSelectedVariant(null);
+                        }}
+                        style={{
+                          padding: "12px 15px",
+                          border: selectedJerseyType === type
+                            ? "2px solid #222"
+                            : "1px solid #ccc",
+                          borderRadius: "7px",
+                          background: selectedJerseyType === type
+                            ? "#f2f2f2"
+                            : "white",
+                          cursor: "pointer"
+                        }}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
 
-                      {formatOptions(variant.option_values) && (
-                        <small>{formatOptions(variant.option_values)}</small>
-                      )}
+                  {selectedJerseyType && (
+                    <>
+                      <p className="eyebrow">SELECT SIZE</p>
 
-                      <small>
-                        {variant.stock > 0
-                          ? `${variant.stock} available`
-                          : "Out of stock"}
-                      </small>
-                    </span>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "9px",
+                          margin: "12px 0 22px"
+                        }}
+                      >
+                        {selectedJerseyVariants.map(variant => {
+                          const size = getVariantOption(variant, "size");
 
-                    <strong>₹{variant.price}</strong>
+                          return (
+                            <button
+                              key={variant.id}
+                              disabled={variant.stock <= 0}
+                              onClick={() => setSelectedVariant(variant)}
+                              style={{
+                                minWidth: "55px",
+                                padding: "12px",
+                                border: selectedVariant?.id === variant.id
+                                  ? "2px solid #222"
+                                  : "1px solid #ccc",
+                                borderRadius: "7px",
+                                background: selectedVariant?.id === variant.id
+                                  ? "#f2f2f2"
+                                  : "white",
+                                opacity: variant.stock <= 0 ? 0.4 : 1,
+                                cursor: variant.stock <= 0
+                                  ? "not-allowed"
+                                  : "pointer"
+                              }}
+                            >
+                              {size || variant.variant_name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : selectedProductVariants.length > 0 ? (
+                <>
+                  <p className="eyebrow">SELECT YOUR OPTION</p>
+
+                  <div style={{ display: "grid", gap: "9px", margin: "12px 0 22px" }}>
+                    {selectedProductVariants.map(variant => (
+                      <button
+                        key={variant.id}
+                        disabled={variant.stock <= 0}
+                        onClick={() => setSelectedVariant(variant)}
+                        style={{
+                          padding: "13px",
+                          border: selectedVariant?.id === variant.id
+                            ? "2px solid #222"
+                            : "1px solid #ddd",
+                          borderRadius: "7px",
+                          background: selectedVariant?.id === variant.id
+                            ? "#f2f2f2"
+                            : "white",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          textAlign: "left",
+                          opacity: variant.stock <= 0 ? 0.5 : 1,
+                          cursor: variant.stock <= 0
+                            ? "not-allowed"
+                            : "pointer"
+                        }}
+                      >
+                        <span>
+                          <strong>{variant.variant_name}</strong>
+                          <br />
+                          <small>{formatOptions(variant.option_values)}</small>
+                          <br />
+                          <small>
+                            {variant.stock > 0
+                              ? `${variant.stock} available`
+                              : "Out of stock"}
+                          </small>
+                        </span>
+                        <strong>₹{variant.price}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+
+              <p style={{ fontWeight: 600, marginBottom: "10px" }}>
+                Quantity
+              </p>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "18px",
+                  marginBottom: "22px"
+                }}
+              >
+                <button
+                  onClick={() => setProductQuantity(q => Math.max(1, q - 1))}
+                  disabled={productQuantity <= 1}
+                  style={{
+                    width: "38px",
+                    height: "38px",
+                    border: "1px solid #ddd",
+                    background: "white",
+                    borderRadius: "6px"
+                  }}
+                >
+                  <Minus size={16} />
+                </button>
+
+                <strong>{productQuantity}</strong>
+
+                <button
+                  onClick={() => setProductQuantity(q => q + 1)}
+                  disabled={!canPurchase || productQuantity >= selectedStock}
+                  style={{
+                    width: "38px",
+                    height: "38px",
+                    border: "1px solid #ddd",
+                    background: "white",
+                    borderRadius: "6px"
+                  }}
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+
+              <p style={{ fontSize: "18px", fontWeight: 700, marginBottom: "18px" }}>
+                Total: ₹{selectedPrice * productQuantity}
+              </p>
+
+              <button
+                className="primary"
+                disabled={!canPurchase || productQuantity > selectedStock}
+                onClick={handleAddToBag}
+                style={{
+                  width: "100%",
+                  marginBottom: "10px",
+                  opacity: canPurchase ? 1 : 0.5
+                }}
+              >
+                ADD TO BAG
+              </button>
+
+              <button
+                disabled={!canPurchase || productQuantity > selectedStock}
+                onClick={handleBuyNow}
+                style={{
+                  width: "100%",
+                  padding: "14px",
+                  border: "1px solid #222",
+                  borderRadius: "6px",
+                  background: "#222",
+                  color: "white",
+                  fontWeight: 700,
+                  cursor: canPurchase ? "pointer" : "not-allowed",
+                  opacity: canPurchase ? 1 : 0.5
+                }}
+              >
+                BUY NOW
+              </button>
+
+              <p style={{ fontSize: "12px", color: "#777", marginTop: "16px" }}>
+                Product availability is subject to stock.
+              </p>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <>
+          <section className="hero">
+            <div className="hero-content">
+              <p className="eyebrow">THE UNEXPECTED FINDS</p>
+              <h1>Find your<br /><em>something.</em></h1>
+              <p>Unique finds. Everyday prices. A little something for everyone.</p>
+              <a href="#shop" className="hero-button">
+                EXPLORE THE COLLECTION
+              </a>
+            </div>
+          </section>
+
+          <main id="shop" className="shop">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">CURATED FOR YOU</p>
+                <h2>Explore our finds</h2>
+              </div>
+              <span>{products.length} PRODUCTS</span>
+            </div>
+
+            <div className="search-box">
+              <Search size={18} />
+              <input
+                placeholder="Search for something..."
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+            </div>
+
+            <div className="categories">
+              {categories.map(item => (
+                <button
+                  key={item}
+                  className={category === item ? "active" : ""}
+                  onClick={() => selectCategory(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+
+            {category !== "All" && subcategoryOptions[category] && (
+              <div className="categories subcategories">
+                {subcategoryOptions[category].map(item => (
+                  <button
+                    key={item}
+                    className={subcategory === item ? "active" : ""}
+                    onClick={() => selectSubcategory(item)}
+                  >
+                    {item}
                   </button>
                 ))}
               </div>
             )}
 
-            {selectedVariant && (
-              <p className="selected-price">
-                Selected price: ₹{selectedVariant.price}
-              </p>
+            {category === "Football Jerseys" &&
+              (subcategory === "Clubs" || subcategory === "Nations") && (
+              <div className="categories subcategories">
+                {jerseyDetails[subcategory].map(item => (
+                  <button
+                    key={item}
+                    className={detail === item ? "active" : ""}
+                    onClick={() => setDetail(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
             )}
 
-            <button
-              className="primary"
-              disabled={!selectedVariant || selectedVariant.stock <= 0}
-              onClick={() => addToCart(selectedProduct, selectedVariant)}
-            >
-              ADD TO BAG
-            </button>
-          </div>
-        </div>
+            {loading ? (
+              <p className="empty">Loading your finds...</p>
+            ) : displayProducts.length === 0 ? (
+              <p className="empty">
+                {category === "Handbags"
+                  ? "Handbags are coming soon. Stay tuned!"
+                  : "No products found yet. New finds are coming soon!"}
+              </p>
+            ) : (
+              <div className="product-grid">
+                {displayProducts.map(product => {
+                  const productVariants = product.jerseySelection
+                    ? variants.filter(variant =>
+                        variant.product_id === product.id &&
+                        variantMatchesSelection(
+                          product,
+                          variant,
+                          product.jerseySelection.name,
+                          product.jerseySelection.group
+                        )
+                      )
+                    : variants.filter(variant =>
+                        variant.product_id === product.id &&
+                        variantMatchesSelection(product, variant)
+                      );
+
+                  const hasVariants = productVariants.length > 0;
+
+                  const availableStock = hasVariants
+                    ? productVariants.reduce(
+                        (sum, variant) => sum + Math.max(0, variant.stock),
+                        0
+                      )
+                    : product.stock;
+
+                  const startingPrice = hasVariants
+                    ? Math.min(...productVariants.map(variant => Number(variant.price)))
+                    : Number(product.price);
+
+                  const productImages = getProductImages(product);
+
+                  return (
+                    <article
+                      className="product-card"
+                      key={product.displayKey}
+                      onClick={() => openProduct(product)}
+                      onKeyDown={event => {
+                        if (event.key === "Enter") openProduct(product);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div
+                        className="product-image"
+                        onClick={event => event.stopPropagation()}
+                      >
+                        {productImages.length > 1 ? (
+                          <div
+                            className="product-image-gallery"
+                            style={{
+                              display: "flex",
+                              width: "100%",
+                              height: "280px",
+                              overflowX: "auto",
+                              overflowY: "hidden",
+                              scrollSnapType: "x mandatory",
+                              WebkitOverflowScrolling: "touch",
+                              scrollbarWidth: "none"
+                            }}
+                          >
+                            {productImages.map((image, index) => (
+                              <div
+                                key={image}
+                                style={{
+                                  flex: "0 0 100%",
+                                  width: "100%",
+                                  height: "100%",
+                                  scrollSnapAlign: "start"
+                                }}
+                              >
+                                <img
+                                  src={image}
+                                  alt={`${product.displayName} view ${index + 1}`}
+                                  loading="lazy"
+                                  style={{
+                                    display: "block",
+                                    width: "100%",
+                                    height: "100%",
+                                    objectFit: "cover"
+                                  }}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <img
+                            src={productImages[0]}
+                            alt={product.displayName}
+                            loading="lazy"
+                          />
+                        )}
+
+                        {productImages.length > 1 && (
+                          <span
+                            style={{
+                              position: "absolute",
+                              right: "10px",
+                              bottom: "10px",
+                              background: "rgba(0,0,0,0.65)",
+                              color: "#fff",
+                              fontSize: "10px",
+                              padding: "5px 8px",
+                              borderRadius: "20px",
+                              pointerEvents: "none"
+                            }}
+                          >
+                            SWIPE FOR MORE · {productImages.length} PHOTOS
+                          </span>
+                        )}
+
+                        {availableStock <= 0 && (
+                          <span className="sold-out">SOLD OUT</span>
+                        )}
+                      </div>
+
+                      <div className="product-info">
+                        <p>
+                          {product.jerseySelection
+                            ? product.jerseySelection.group
+                            : getStoreCategory(product)}
+                        </p>
+
+                        <h3>{product.displayName}</h3>
+
+                        <strong>
+                          {product.jerseySelection
+                            ? `From ₹${startingPrice}`
+                            : `₹${product.price}`}
+                        </strong>
+
+                        <button
+                          onClick={event => {
+                            event.stopPropagation();
+                            openProduct(product);
+                          }}
+                        >
+                          {availableStock <= 0
+                            ? hasVariants
+                              ? "VIEW OPTIONS"
+                              : "SOLD OUT"
+                            : hasVariants
+                              ? "SELECT OPTIONS"
+                              : "VIEW PRODUCT"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </main>
+
+          <footer className="footer">
+            <h2>UNIFIND.</h2>
+            <p>Find your something.</p>
+            <p>© 2026 UNIFIND. All rights reserved.</p>
+          </footer>
+        </>
       )}
 
       {showLogin && (
@@ -1038,6 +1394,39 @@ export default function App() {
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {message && !showLogin && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "18px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 1000,
+            background: "#222",
+            color: "white",
+            padding: "12px 18px",
+            borderRadius: "8px",
+            fontSize: "13px",
+            maxWidth: "90%",
+            textAlign: "center"
+          }}
+        >
+          {message}
+          <button
+            onClick={() => setMessage("")}
+            style={{
+              marginLeft: "12px",
+              background: "transparent",
+              color: "white",
+              border: "none",
+              cursor: "pointer"
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
     </div>
