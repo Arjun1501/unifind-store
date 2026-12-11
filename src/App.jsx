@@ -10,6 +10,8 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [subcategory, setSubcategory] = useState("");
+  const [detail, setDetail] = useState("");
   const [user, setUser] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState("");
@@ -19,7 +21,67 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
 
-  const categories = ["All", "Accessories", "Bags", "Tech", "Fashion", "Beauty"];
+  const categories = [
+    "All",
+    "Phone Accessories",
+    "AirPods Accessories",
+    "Football Jerseys",
+    "Jhumkas",
+    "Keychains",
+    "Perfumes",
+    "Handbags",
+    "Other Finds"
+  ];
+
+  const subcategoryOptions = {
+    "Phone Accessories": [
+      "Silicone Phone Covers",
+      "Charging Cable Protectors"
+    ],
+    "AirPods Accessories": [
+      "AirPods Cases"
+    ],
+    "Football Jerseys": [
+      "Clubs",
+      "Nations"
+    ],
+    "Jhumkas": [
+      "Traditional",
+      "Mirror Work",
+      "Pearl"
+    ],
+    "Keychains": [
+      "Naruto",
+      "One Piece",
+      "Tom & Jerry",
+      "Metal Kunai",
+      "Plush Character"
+    ],
+    "Perfumes": [
+      "50ml",
+      "100ml"
+    ],
+    "Handbags": [
+      "Coming Soon"
+    ]
+  };
+
+  const jerseyDetails = {
+    Clubs: [
+      "Barcelona",
+      "Real Madrid",
+      "Manchester United",
+      "Manchester City",
+      "Chelsea"
+    ],
+    Nations: [
+      "Spain",
+      "England",
+      "Japan",
+      "Portugal",
+      "Germany"
+    ]
+  };
 
   useEffect(() => {
     loadProducts();
@@ -72,6 +134,144 @@ export default function App() {
     setLoading(false);
   }
 
+  function getStoreCategory(product) {
+    const name = product.name.toLowerCase();
+    const dbCategory = (product.category || "").toLowerCase();
+
+    if (name.includes("silicone phone cover") ||
+        name.includes("charging cable protector")) {
+      return "Phone Accessories";
+    }
+
+    if (name.includes("airpods case")) {
+      return "AirPods Accessories";
+    }
+
+    if (name.includes("football jersey")) {
+      return "Football Jerseys";
+    }
+
+    if (name.includes("jhumka")) {
+      return "Jhumkas";
+    }
+
+    if (name.includes("keychain")) {
+      return "Keychains";
+    }
+
+    if (
+      dbCategory === "perfumes" ||
+      name.includes("perfume") ||
+      name.includes("eau de parfum")
+    ) {
+      return "Perfumes";
+    }
+
+    if (name.includes("handbag")) {
+      return "Handbags";
+    }
+
+    return "Other Finds";
+  }
+
+  function getVariantValues(variant) {
+    return Object.values(variant.option_values || {})
+      .map(value => String(value).toLowerCase());
+  }
+
+  function variantMatchesSelection(product, variant) {
+    if (!subcategory) return true;
+
+    const values = getVariantValues(variant);
+    const variantText = [
+      variant.variant_name || "",
+      ...values
+    ].join(" ").toLowerCase();
+
+    if (category === "Football Jerseys") {
+      const variantCategory = String(
+        variant.option_values?.Category || ""
+      );
+
+      if (variantCategory !== subcategory) return false;
+
+      if (detail) {
+        return variantText.includes(detail.toLowerCase());
+      }
+
+      return true;
+    }
+
+    if (category === "Keychains") {
+      const searchTerm = subcategory === "Metal Kunai"
+        ? "kunai"
+        : subcategory === "Plush Character"
+          ? "character"
+          : subcategory.toLowerCase();
+
+      return variantText.includes(searchTerm);
+    }
+
+    return true;
+  }
+
+  function productMatchesSubcategory(product) {
+    if (!subcategory) return true;
+
+    const name = product.name.toLowerCase();
+    const productSubcategory = (
+      product.subcategory || ""
+    ).toLowerCase();
+
+    if (category === "Phone Accessories") {
+      return (
+        name.includes(subcategory.toLowerCase()) ||
+        productSubcategory === subcategory.toLowerCase()
+      );
+    }
+
+    if (category === "AirPods Accessories") {
+      return (
+        name.includes("airpods cases") ||
+        productSubcategory === subcategory.toLowerCase()
+      );
+    }
+
+    if (category === "Football Jerseys") {
+      return variants.some(variant =>
+        variant.product_id === product.id &&
+        variantMatchesSelection(product, variant)
+      );
+    }
+
+    if (category === "Jhumkas") {
+      return (
+        productSubcategory === subcategory.toLowerCase() ||
+        name.includes(subcategory.toLowerCase())
+      );
+    }
+
+    if (category === "Keychains") {
+      return variants.some(variant =>
+        variant.product_id === product.id &&
+        variantMatchesSelection(product, variant)
+      );
+    }
+
+    if (category === "Perfumes") {
+      return (
+        productSubcategory === subcategory.toLowerCase() ||
+        name.includes(subcategory.toLowerCase())
+      );
+    }
+
+    if (category === "Handbags") {
+      return subcategory !== "Coming Soon";
+    }
+
+    return true;
+  }
+
   async function signIn(event) {
     event.preventDefault();
     setMessage("Signing in...");
@@ -113,7 +313,9 @@ export default function App() {
 
   function openProduct(product) {
     const productVariants = variants.filter(
-      variant => variant.product_id === product.id
+      variant =>
+        variant.product_id === product.id &&
+        variantMatchesSelection(product, variant)
     );
 
     if (productVariants.length > 0) {
@@ -187,9 +389,14 @@ export default function App() {
       .includes(search.toLowerCase());
 
     const matchesCategory =
-      category === "All" || product.category === category;
+      category === "All" ||
+      getStoreCategory(product) === category;
 
-    return matchesSearch && matchesCategory;
+    return (
+      matchesSearch &&
+      matchesCategory &&
+      productMatchesSubcategory(product)
+    );
   });
 
   const total = cart.reduce(
@@ -208,6 +415,17 @@ export default function App() {
     return Object.entries(values)
       .map(([key, value]) => `${key}: ${value}`)
       .join(" · ");
+  }
+
+  function selectCategory(item) {
+    setCategory(item);
+    setSubcategory("");
+    setDetail("");
+  }
+
+  function selectSubcategory(item) {
+    setSubcategory(item);
+    setDetail("");
   }
 
   return (
@@ -265,24 +483,57 @@ export default function App() {
             <button
               key={item}
               className={category === item ? "active" : ""}
-              onClick={() => setCategory(item)}
+              onClick={() => selectCategory(item)}
             >
               {item}
             </button>
           ))}
         </div>
 
+        {category !== "All" && subcategoryOptions[category] && (
+          <div className="categories subcategories">
+            {subcategoryOptions[category].map(item => (
+              <button
+                key={item}
+                className={subcategory === item ? "active" : ""}
+                onClick={() => selectSubcategory(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {category === "Football Jerseys" &&
+          (subcategory === "Clubs" || subcategory === "Nations") && (
+          <div className="categories subcategories">
+            {jerseyDetails[subcategory].map(item => (
+              <button
+                key={item}
+                className={detail === item ? "active" : ""}
+                onClick={() => setDetail(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading ? (
           <p className="empty">Loading your finds...</p>
         ) : filteredProducts.length === 0 ? (
           <p className="empty">
-            No products found yet. New finds are coming soon!
+            {category === "Handbags"
+              ? "Handbags are coming soon. Stay tuned!"
+              : "No products found yet. New finds are coming soon!"}
           </p>
         ) : (
           <div className="product-grid">
             {filteredProducts.map(product => {
               const productVariants = variants.filter(
-                variant => variant.product_id === product.id
+                variant =>
+                  variant.product_id === product.id &&
+                  variantMatchesSelection(product, variant)
               );
 
               const hasVariants = productVariants.length > 0;
@@ -307,7 +558,7 @@ export default function App() {
                   </div>
 
                   <div className="product-info">
-                    <p>{product.category}</p>
+                    <p>{getStoreCategory(product)}</p>
                     <h3>{product.name}</h3>
                     <strong>₹{product.price}</strong>
 
@@ -362,7 +613,10 @@ export default function App() {
 
             <div className="variant-list">
               {variants
-                .filter(variant => variant.product_id === selectedProduct.id)
+                .filter(variant =>
+                  variant.product_id === selectedProduct.id &&
+                  variantMatchesSelection(selectedProduct, variant)
+                )
                 .map(variant => (
                   <button
                     key={variant.id}
