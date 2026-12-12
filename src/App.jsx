@@ -159,19 +159,37 @@ export default function App() {
     return "Other Finds";
   }
 
+  // CLUB JERSEY IMAGE GALLERIES
   function getProductImages(product) {
-    const teamName =
-      product.jerseySelection?.name || product.displayName || "";
+    const teamName = (
+      product.jerseySelection?.name ||
+      product.displayName ||
+      ""
+    ).trim().toLowerCase();
+
+    const jerseyImageFolders = {
+      "barcelona": "barcelona",
+      "real madrid": "real-madrid",
+      "manchester united": "manchester-united",
+      "manchester city": "manchester-city",
+      "chelsea": "chelsea"
+    };
+
+    const folder = jerseyImageFolders[teamName];
 
     if (
       getStoreCategory(product) === "Football Jerseys" &&
-      teamName.toLowerCase() === "barcelona"
+      folder
     ) {
+      const prefix = `/images/jerseys/${folder}/${folder}`;
+
       return [
-        "/images/jerseys/barcelona/barcelona-front.png",
-        "/images/jerseys/barcelona/barcelona-back.png",
-        "/images/jerseys/barcelona/barcelona-crest-detail.png",
-        "/images/jerseys/barcelona/barcelona-folded.png"
+        `${prefix}-front.png`,
+        `${prefix}-back.png`,
+        `${prefix}-crest-detail.png`,
+        folder === "barcelona"
+          ? `${prefix}-folded.png`
+          : `${prefix}-collar-detail.png`
       ];
     }
 
